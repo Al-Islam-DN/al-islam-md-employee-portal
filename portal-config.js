@@ -57,7 +57,8 @@ window.PORTAL_CONFIG = {
       email: "al-islam-md-webskill-academy@agentmail.to",
       label: "D Webskill Academy Admissions",
       role: "department",
-      password: "CHANGE-ME", // Owner: set this department's password here
+      // Password set by owner (stored as a SHA-256 hash, not plain text).
+      passwordHash: "b60111c81a0007d5540e3cad16fc3cb1600f66e3ef6d92e85682167df0478644",
       description: "D Webskill Academy enrollment and student admissions."
     }
   ],
