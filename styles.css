@@ -655,3 +655,7 @@ a:hover { color: #6ee7b7; }
   color: var(--faint);
   font-family: 'JetBrains Mono', monospace;
 }
+
+/* The hidden attribute must always win over layout display rules,
+   otherwise the login view stays on screen after sign-in. */
+[hidden] { display: none !important; }
