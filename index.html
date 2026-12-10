@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.10.3">
+<link rel="stylesheet" href="styles.css?v=2026.12.10.4">
 </head>
 <body>
 
@@ -64,6 +64,7 @@
     </div>
     <nav class="tabs" role="tablist" aria-label="Portal sections">
       <button type="button" role="tab" class="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" class="tab" data-tab="preview" aria-selected="false">Website Preview</button>
       <button type="button" role="tab" class="tab" data-tab="stock" aria-selected="false">My Stock</button>
       <button type="button" role="tab" class="tab" data-tab="orders" aria-selected="false">Orders</button>
       <button type="button" role="tab" class="tab" data-tab="deals" aria-selected="false">Deals</button>
@@ -78,6 +79,50 @@
     <!-- Overview -->
     <section id="view-overview" class="view" aria-label="Overview">
       <div id="overviewContent"></div>
+    </section>
+
+    <!-- Website Preview -->
+    <section id="view-preview" class="view" aria-label="Website Preview" hidden>
+      <h2 class="view-title">Website Preview</h2>
+      <p class="view-sub">See our live websites without leaving the portal — check the latest version before accepting or sharing anything.</p>
+
+      <div class="preview-controls">
+        <div class="filter-group" role="group" aria-label="Choose website">
+          <button type="button" class="btn btn-chip is-active" data-preview-site="business">Business Website</button>
+          <button type="button" class="btn btn-chip" data-preview-site="quran">Al-Quran Al Ghani</button>
+        </div>
+        <div class="filter-group" role="group" aria-label="Preview device size">
+          <button type="button" class="btn btn-chip is-active" data-preview-device="desktop">🖥 Desktop</button>
+          <button type="button" class="btn btn-chip" data-preview-device="phone">📱 Phone</button>
+        </div>
+        <div class="preview-control-actions">
+          <button type="button" id="previewRefresh" class="btn btn-ghost">↻ Refresh preview</button>
+          <a id="previewOpenLive" class="btn btn-primary" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener">Open live website ↗</a>
+        </div>
+      </div>
+
+      <div class="card preview-browser">
+        <div class="preview-chrome" aria-hidden="true">
+          <span class="preview-dot dot-red"></span>
+          <span class="preview-dot dot-amber"></span>
+          <span class="preview-dot dot-green"></span>
+          <span class="preview-url" id="previewUrl">al-islam-md.netlify.app</span>
+        </div>
+        <div class="preview-stage" id="previewStage">
+          <p class="preview-note" id="previewNote"></p>
+          <div class="preview-frame-wrap">
+            <div class="preview-loading" id="previewLoading" role="status">
+              <span class="preview-spinner" aria-hidden="true"></span> Loading preview…
+            </div>
+            <div class="preview-error" id="previewError" role="alert" hidden>
+              <p>⚠️ The preview couldn't load. Check your connection, then try again.</p>
+              <button type="button" id="previewRetry" class="btn btn-ghost btn-small">↻ Try again</button>
+            </div>
+            <img id="previewShot" class="preview-shot" alt="Live screenshot preview of the Al-Islam MD business website">
+            <iframe id="previewFrame" class="preview-frame" title="Live preview of Al-Quran Al Ghani" loading="lazy" hidden></iframe>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- My Stock -->
@@ -328,7 +373,7 @@
   </footer>
 </div>
 
-<script src="portal-config.js?v=2026.12.10.3"></script>
-<script src="app.js?v=2026.12.10.3"></script>
+<script src="portal-config.js?v=2026.12.10.4"></script>
+<script src="app.js?v=2026.12.10.4"></script>
 </body>
 </html>

@@ -21,7 +21,7 @@ Plain HTML/CSS/JS — no build step. Deploy the folder as a static site
 
 ## How login works
 
-- Login name = the department email (pick from the dropdown or type it).
+- Login name = the department email (pick your department from the dropdown).
 - Password = whatever is set for that department in `portal-config.js`.
 - The session lasts for the browser tab (`sessionStorage`); **Log out**
   ends it.
@@ -67,6 +67,13 @@ when real orders come in.)
   (new / in progress / delivered / deadlines within 7 days), recent orders,
   upcoming deals, latest announcements, quick links (main site, Al-Quran Al
   Ghani, MuslimCareer, Google Business Profile).
+- **Website Preview** — see our live websites without leaving the portal.
+  Switch between the **Business Website** (al-islam-md.netlify.app) and
+  **Al-Quran Al Ghani** (al-quran-al-ghani.vercel.app), toggle Desktop /
+  Phone size, refresh the preview, or open the live website in a new tab to
+  click around and accept things there. The business website blocks
+  embedding, so it is shown as a fresh screenshot preview (via thum.io);
+  Al-Quran Al Ghani is embedded live in an iframe you can scroll and click.
 - **My Stock** — your department's own inventory: add / edit / delete items,
   `+` / `−` quantity buttons, In Stock / Out of Stock status (quantity 0 is
   always out of stock), notes, search, and status filter. Each department's

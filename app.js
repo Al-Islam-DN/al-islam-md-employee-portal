@@ -32,7 +32,14 @@
     orderDeptFilter: 'all', // all | mine | department email
     editingOrderId: null,
     expandedOrders: {},     // order id -> true when details open
-    confirmDelete: {}      // "stock:<id>" / "deal:<id>" / "ann:<id>" / "order:<id>" -> true
+    confirmDelete: {},     // "stock:<id>" / "deal:<id>" / "ann:<id>" / "order:<id>" -> true
+    preview: {
+      site: 'business',     // business | quran
+      device: 'desktop',    // desktop | phone
+      bust: 1,              // screenshot cache-buster, bumped on refresh
+      shotKey: '',          // last screenshot src key actually loaded
+      frameKey: ''          // last iframe src key actually loaded
+    }
   };
 
   /* ---------------- Helpers ---------------- */
@@ -271,10 +278,11 @@
     tabs.forEach(function (btn) {
       btn.setAttribute('aria-selected', btn.getAttribute('data-tab') === tab ? 'true' : 'false');
     });
-    ['overview', 'stock', 'orders', 'deals', 'announcements', 'customers', 'directory'].forEach(function (name) {
+    ['overview', 'preview', 'stock', 'orders', 'deals', 'announcements', 'customers', 'directory'].forEach(function (name) {
       $('view-' + name).hidden = name !== tab;
     });
     if (tab === 'overview') renderOverview();
+    if (tab === 'preview') renderPreview();
     if (tab === 'stock') renderStock();
     if (tab === 'orders') renderOrders();
     if (tab === 'deals') renderDeals();
@@ -375,6 +383,88 @@
           '<a href="https://business.google.com" target="_blank" rel="noopener">Google Business Profile <span class="ql-host">business.google.com</span></a>' +
         '</div></div>' +
       '</div>';
+  }
+
+  /* ---------------- Website Preview ---------------- */
+
+  /* The business website sends X-Frame-Options: SAMEORIGIN, so it
+     cannot be embedded in an iframe — it is shown as a fresh
+     screenshot (thum.io) instead. Al-Quran Al Ghani has no frame
+     block, so it gets a real live iframe you can click around in. */
+  var PREVIEW_SITES = {
+    business: {
+      label: 'Business Website',
+      url: 'https://al-islam-md.netlify.app',
+      kind: 'screenshot',
+      note: 'The business website blocks embedding, so this is a fresh screenshot preview. Open the live website to click around and accept things there.'
+    },
+    quran: {
+      label: 'Al-Quran Al Ghani',
+      url: 'https://al-quran-al-ghani.vercel.app',
+      kind: 'iframe',
+      note: 'This is the real live website embedded — you can scroll and click around inside it. Use “Open live website” for the full-screen version.'
+    }
+  };
+
+  function previewScreenshotUrl() {
+    var width = state.preview.device === 'phone' ? 400 : 1200;
+    return 'https://image.thum.io/get/width/' + width + '/' +
+      PREVIEW_SITES.business.url + '?fresh=' + state.preview.bust;
+  }
+
+  function setPreviewLoading(loading) {
+    $('previewLoading').hidden = !loading;
+    if (loading) $('previewError').hidden = true;
+  }
+
+  function renderPreview() {
+    var site = PREVIEW_SITES[state.preview.site];
+    var isPhone = state.preview.device === 'phone';
+
+    document.querySelectorAll('[data-preview-site]').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-preview-site') === state.preview.site);
+    });
+    document.querySelectorAll('[data-preview-device]').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-preview-device') === state.preview.device);
+    });
+
+    $('previewUrl').textContent = site.url.replace('https://', '');
+    $('previewOpenLive').href = site.url;
+    $('previewNote').textContent = site.note;
+    $('previewStage').classList.toggle('is-phone', isPhone);
+
+    var shot = $('previewShot');
+    var frame = $('previewFrame');
+
+    if (site.kind === 'screenshot') {
+      frame.hidden = true;
+      shot.hidden = false;
+      var shotKey = state.preview.device + ':' + state.preview.bust;
+      if (state.preview.shotKey !== shotKey) {
+        state.preview.shotKey = shotKey;
+        setPreviewLoading(true);
+        shot.src = previewScreenshotUrl();
+      }
+    } else {
+      shot.hidden = true;
+      frame.hidden = false;
+      if (state.preview.frameKey !== site.url) {
+        state.preview.frameKey = site.url;
+        setPreviewLoading(true);
+        frame.src = site.url;
+      } else {
+        setPreviewLoading(false);
+      }
+    }
+  }
+
+  function refreshPreview() {
+    if (state.preview.site === 'business') {
+      state.preview.bust += 1; // new cache-buster -> thum.io re-captures
+    } else {
+      state.preview.frameKey = ''; // force iframe reload
+    }
+    renderPreview();
   }
 
   /* ---------------- Stock ---------------- */
@@ -1125,7 +1215,7 @@
   /* ---------------- Init ---------------- */
 
   function init() {
-    // Department dropdown (datalist: pick from the list or type).
+    // Department dropdown (short labels; email shown as a hint below).
     $('loginEmail').innerHTML = departments.map(function (dept) {
       return '<option value="' + esc(dept.email) + '">' + esc(dept.label) + '</option>';
     }).join('');
@@ -1158,6 +1248,29 @@
 
     document.querySelectorAll('.tab').forEach(function (btn) {
       btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+    });
+
+    document.querySelectorAll('[data-preview-site]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.preview.site = btn.getAttribute('data-preview-site');
+        renderPreview();
+      });
+    });
+    document.querySelectorAll('[data-preview-device]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.preview.device = btn.getAttribute('data-preview-device');
+        renderPreview();
+      });
+    });
+    $('previewRefresh').addEventListener('click', refreshPreview);
+    $('previewRetry').addEventListener('click', refreshPreview);
+    $('previewShot').addEventListener('load', function () { setPreviewLoading(false); });
+    $('previewShot').addEventListener('error', function () {
+      $('previewLoading').hidden = true;
+      $('previewError').hidden = false;
+    });
+    $('previewFrame').addEventListener('load', function () {
+      if (state.preview.site === 'quran') setPreviewLoading(false);
     });
 
     $('stockForm').addEventListener('submit', onStockSubmit);
@@ -1221,7 +1334,8 @@
     getOrders: getOrders,
     getCustomers: getCustomers,
     findDept: findDept,
-    effectiveStatus: effectiveStatus
+    effectiveStatus: effectiveStatus,
+    previewScreenshotUrl: previewScreenshotUrl
   };
 
   if (document.readyState === 'loading') {
