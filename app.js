@@ -1068,8 +1068,13 @@
   function init() {
     // Department dropdown (datalist: pick from the list or type).
     $('loginEmail').innerHTML = departments.map(function (dept) {
-      return '<option value="' + esc(dept.email) + '">' + esc(dept.label) + ' — ' + esc(dept.email) + '</option>';
+      return '<option value="' + esc(dept.email) + '">' + esc(dept.label) + '</option>';
     }).join('');
+    function updateLoginHint() {
+      $('loginEmailHint').textContent = $('loginEmail').value;
+    }
+    $('loginEmail').addEventListener('change', updateLoginHint);
+    updateLoginHint();
 
     // Assigned-department dropdown + orders department filter.
     $('orderDept').innerHTML = departments.map(function (dept) {
