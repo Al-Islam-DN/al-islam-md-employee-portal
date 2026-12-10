@@ -21,7 +21,8 @@ window.PORTAL_CONFIG = {
       email: "al-islam-md@agentmail.to",
       label: "Main & Owner Inquiries",
       role: "owner",
-      password: "CHANGE-ME", // Owner: set this department's password here
+      // Owner password is set (stored as a SHA-256 hash, not plain text).
+      passwordHash: "c964c52a3df6f9d12beba6434ce5536394c0d970da61b1a2218b1e5fd0a1cebd",
       description: "Main inbox and owner inquiries. Full portal access, including deals and announcements."
     },
     {

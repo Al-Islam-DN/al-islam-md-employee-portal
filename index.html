@@ -23,11 +23,8 @@
 
     <form id="loginForm" novalidate>
       <div class="field">
-        <label for="loginEmail">Department email</label>
-        <input id="loginEmail" name="email" type="email" list="deptEmails"
-               placeholder="Pick your department or type your email"
-               autocomplete="username" required>
-        <datalist id="deptEmails"></datalist>
+        <label for="loginEmail">Department</label>
+        <select id="loginEmail" name="email" autocomplete="username" required></select>
       </div>
 
       <div class="field">

@@ -1014,22 +1014,43 @@
 
   /* ---------------- Login / logout ---------------- */
 
+  function sha256Hex(text) {
+    if (!window.crypto || !crypto.subtle) return Promise.resolve(null);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+      return Array.from(new Uint8Array(buf)).map(function (b) {
+        return b.toString(16).padStart(2, '0');
+      }).join('');
+    }).catch(function () { return null; });
+  }
+
   function onLoginSubmit(event) {
     event.preventDefault();
     var email = $('loginEmail').value.trim();
-    var password = $('loginPassword').value;
+    var password = $('loginPassword').value.trim();
     var dept = findDept(email);
 
-    if (!dept || dept.password !== password) {
-      $('loginError').textContent = 'That email and password don’t match a department account. Pick your department from the list and check the password, then try again.';
+    function fail() {
+      $('loginError').textContent = 'That password doesn’t match this department. Check the password and try again.';
       $('loginError').hidden = false;
-      return;
     }
-    $('loginError').hidden = true;
-    $('loginPassword').value = '';
-    setSession(dept.email);
-    state.tab = 'overview';
-    showApp(dept);
+    function succeed() {
+      $('loginError').hidden = true;
+      $('loginPassword').value = '';
+      setSession(dept.email);
+      state.tab = 'overview';
+      showApp(dept);
+    }
+
+    if (!dept) { fail(); return; }
+    if (dept.passwordHash) {
+      sha256Hex(password).then(function (hash) {
+        if (hash && hash === dept.passwordHash) succeed(); else fail();
+      });
+    } else if (dept.password === password) {
+      succeed();
+    } else {
+      fail();
+    }
   }
 
   function onLogout() {
@@ -1046,8 +1067,8 @@
 
   function init() {
     // Department dropdown (datalist: pick from the list or type).
-    $('deptEmails').innerHTML = departments.map(function (dept) {
-      return '<option value="' + esc(dept.email) + '" label="' + esc(dept.label) + '"></option>';
+    $('loginEmail').innerHTML = departments.map(function (dept) {
+      return '<option value="' + esc(dept.email) + '">' + esc(dept.label) + ' — ' + esc(dept.email) + '</option>';
     }).join('');
 
     // Assigned-department dropdown + orders department filter.
