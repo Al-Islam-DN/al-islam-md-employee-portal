@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.10.4">
+<link rel="stylesheet" href="styles.css?v=2026.12.10.5">
 </head>
 <body>
 
@@ -183,8 +183,8 @@
 
     <!-- Orders -->
     <section id="view-orders" class="view" aria-label="Orders" hidden>
-      <h2 class="view-title">Take Orders</h2>
-      <p class="view-sub">Customer orders for Al-Islam MD. Every department can take and manage orders — open an order's details to see exactly what the customer wants.</p>
+      <h2 class="view-title">Take Orders — IRL orders, taken in real time</h2>
+      <p class="view-sub">For in-person (IRL) orders taken in real time with the customer. Choose the services they need, take their details and signature, then preview / print the whole deal sheet for them to sign.</p>
 
       <div class="stock-controls">
         <div class="field field-grow">
@@ -213,6 +213,8 @@
 
       <form id="orderForm" class="card form-card">
         <h3 id="orderFormTitle">Take a new order</h3>
+
+        <h4 class="form-section-title">Customer</h4>
         <div class="form-grid">
           <div class="field field-grow">
             <label for="orderCustomerName">Customer name</label>
@@ -223,10 +225,25 @@
             <input id="orderCustomerEmail" type="email" placeholder="customer@example.com" required>
           </div>
           <div class="field field-status">
-            <label for="orderCustomerPhone">Phone <span class="optional">(optional)</span></label>
+            <label for="orderCustomerPhone">Customer phone</label>
             <input id="orderCustomerPhone" type="tel" placeholder="+1 …">
           </div>
         </div>
+        <div class="field signature-field">
+          <span class="signature-label" id="customerSignatureLabel">Customer signature</span>
+          <div class="signature-pad-wrap">
+            <canvas id="customerSignaturePad" class="signature-pad" width="640" height="190"
+                    aria-labelledby="customerSignatureLabel"></canvas>
+            <div class="signature-pad-actions">
+              <span class="signature-hint">Sign above with finger or mouse</span>
+              <button type="button" class="btn btn-ghost btn-small" data-clear-signature="customer">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <h4 class="form-section-title">Services — choose what the customer needs</h4>
+        <div id="orderServices" class="service-chooser"></div>
+        <p class="service-total" id="orderServicesTotal">No services chosen yet — tick what the customer needs and the total fills in below.</p>
         <div class="form-grid">
           <div class="field field-status">
             <label for="orderService">Service type</label>
@@ -244,7 +261,7 @@
             <input id="orderPackage" type="text" placeholder="e.g. 5-page business website">
           </div>
           <div class="field field-qty">
-            <label for="orderAmount">Budget ($)</label>
+            <label for="orderAmount">Total / Budget ($)</label>
             <input id="orderAmount" type="number" min="0" step="1" placeholder="499">
           </div>
         </div>
@@ -268,12 +285,31 @@
             <select id="orderDept"></select>
           </div>
         </div>
+        <h4 class="form-section-title">Seller</h4>
+        <div class="form-grid">
+          <div class="field field-grow">
+            <label for="orderSoldBy">Sold by <span class="optional">(person who sold to the customer)</span></label>
+            <input id="orderSoldBy" type="text" placeholder="Your name">
+          </div>
+        </div>
+        <div class="field signature-field">
+          <span class="signature-label" id="sellerSignatureLabel">Seller signature</span>
+          <div class="signature-pad-wrap">
+            <canvas id="sellerSignaturePad" class="signature-pad" width="640" height="190"
+                    aria-labelledby="sellerSignatureLabel"></canvas>
+            <div class="signature-pad-actions">
+              <span class="signature-hint">Sign above with finger or mouse</span>
+              <button type="button" class="btn btn-ghost btn-small" data-clear-signature="seller">Clear</button>
+            </div>
+          </div>
+        </div>
+
         <p id="orderError" class="form-error" role="alert" hidden></p>
         <div class="form-actions">
           <button type="submit" id="orderSubmitBtn" class="btn btn-primary">Add order</button>
           <button type="button" id="orderCancelEdit" class="btn btn-ghost" hidden>Cancel edit</button>
         </div>
-        <p class="form-hint">After adding, open the order's <strong>Details</strong> to write the customer's extra notes and exact website design.</p>
+        <p class="form-hint">After adding, open the order's <strong>Details</strong> to write the customer's extra notes and exact website design — or use <strong>🖨 Preview / Print deal</strong> on the order to print the whole deal sheet.</p>
       </form>
 
       <div id="ordersList" class="orders-list"></div>
@@ -373,7 +409,21 @@
   </footer>
 </div>
 
-<script src="portal-config.js?v=2026.12.10.4"></script>
-<script src="app.js?v=2026.12.10.4"></script>
+<!-- ===================== DEAL SHEET (preview / print) ===================== -->
+<div id="dealSheetOverlay" class="deal-overlay" hidden>
+  <div class="deal-modal" role="dialog" aria-modal="true" aria-label="Order deal sheet preview">
+    <div class="deal-toolbar">
+      <span class="deal-toolbar-title">Deal sheet preview</span>
+      <div class="deal-toolbar-actions">
+        <button type="button" id="dealPrintBtn" class="btn btn-primary btn-small">🖨 Print deal sheet</button>
+        <button type="button" id="dealCloseBtn" class="btn btn-ghost btn-small">Close</button>
+      </div>
+    </div>
+    <article id="dealSheet" class="deal-sheet"></article>
+  </div>
+</div>
+
+<script src="portal-config.js?v=2026.12.10.5"></script>
+<script src="app.js?v=2026.12.10.5"></script>
 </body>
 </html>

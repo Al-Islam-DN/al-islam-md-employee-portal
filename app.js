@@ -16,6 +16,7 @@
   var seedDeals = config.seedDeals || [];
   var seedAnnouncements = config.seedAnnouncements || [];
   var seedOrders = config.seedOrders || [];
+  var serviceCatalog = config.services || [];
 
   var LS_PREFIX = 'alislammd_portal_';
   var SESSION_KEY = 'alislammd_portal_session';
@@ -91,6 +92,16 @@
     var m = String(d.getMonth() + 1); if (m.length < 2) m = '0' + m;
     var day = String(d.getDate()); if (day.length < 2) day = '0' + day;
     return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function fmtMoney(amount) {
+    var n = parseFloat(amount);
+    if (isNaN(n)) return '';
+    return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+
+  function servicePriceLabel(service) {
+    return (service.startingAt ? 'from ' : '') + fmtMoney(service.price);
   }
 
   function findDept(email) {
@@ -184,6 +195,10 @@
       }
       if (typeof order.notes !== 'string') order.notes = '';
       if (typeof order.designBrief !== 'string') order.designBrief = '';
+      if (!Array.isArray(order.services)) order.services = [];
+      if (typeof order.soldBy !== 'string') order.soldBy = '';
+      if (typeof order.customerSignature !== 'string') order.customerSignature = '';
+      if (typeof order.sellerSignature !== 'string') order.sellerSignature = '';
       if (ORDER_STATUSES.indexOf(order.status) === -1) order.status = 'New';
     });
     if (changed) saveOrders(orders);
@@ -269,6 +284,7 @@
     $('headerDept').textContent = dept.label + ' · ' + dept.email;
     $('stockSub').textContent = 'Stock for ' + dept.label + ' (' + dept.email + '). Only your department sees this list.';
     $('orderDept').value = dept.email;
+    if ($('orderSoldBy') && !state.editingOrderId) $('orderSoldBy').value = dept.label;
     switchTab(state.tab || 'overview');
   }
 
@@ -824,6 +840,183 @@
     return dept ? dept.label : email;
   }
 
+  /* ---------------- Service chooser ---------------- */
+
+  function renderServiceChooser() {
+    var wrap = $('orderServices');
+    if (!wrap) return;
+    wrap.innerHTML = serviceCatalog.map(function (service, i) {
+      return '<label class="service-option">' +
+        '<input type="checkbox" data-service-index="' + i + '">' +
+        '<span class="service-option-main">' +
+          '<span class="service-option-name">' + esc(service.name) + '</span>' +
+          (service.description ? '<span class="service-option-desc">' + esc(service.description) + '</span>' : '') +
+        '</span>' +
+        '<span class="service-option-price">' + esc(servicePriceLabel(service)) + '</span>' +
+      '</label>';
+    }).join('');
+    updateServiceTotal(false);
+  }
+
+  function selectedServices() {
+    var chosen = [];
+    document.querySelectorAll('#orderServices input[data-service-index]').forEach(function (box) {
+      if (!box.checked) return;
+      var service = serviceCatalog[parseInt(box.getAttribute('data-service-index'), 10)];
+      if (service) chosen.push({ name: service.name, price: parseFloat(service.price) || 0 });
+    });
+    return chosen;
+  }
+
+  function servicesTotal(services) {
+    return (services || []).reduce(function (sum, s) { return sum + (parseFloat(s.price) || 0); }, 0);
+  }
+
+  // Refresh the total line; when fillAmount is true (employee ticked a
+  // service), also auto-fill the Total/Budget field. The field stays
+  // editable by hand afterwards.
+  function updateServiceTotal(fillAmount) {
+    var chosen = selectedServices();
+    var total = servicesTotal(chosen);
+    var el = $('orderServicesTotal');
+    if (el) {
+      el.textContent = chosen.length
+        ? chosen.length + (chosen.length === 1 ? ' service' : ' services') + ' chosen · Total ' + fmtMoney(total)
+        : 'No services chosen yet — tick what the customer needs and the total fills in below.';
+    }
+    if (fillAmount && chosen.length) $('orderAmount').value = String(total);
+    return chosen;
+  }
+
+  function setSelectedServices(services) {
+    var names = (services || []).map(function (s) { return s.name; });
+    document.querySelectorAll('#orderServices input[data-service-index]').forEach(function (box) {
+      var service = serviceCatalog[parseInt(box.getAttribute('data-service-index'), 10)];
+      box.checked = !!service && names.indexOf(service.name) !== -1;
+    });
+    updateServiceTotal(false);
+  }
+
+  /* ---------------- Signature pads ----------------
+     Canvas pads signed with finger/mouse (pointer events).
+     Stored on the order as PNG data URLs in localStorage.
+     padState tracks: ink = drawn since load, existing = the
+     signature already saved on the order being edited. */
+
+  var padState = {
+    customer: { ink: false, existing: '', drawing: false, lastX: 0, lastY: 0 },
+    seller: { ink: false, existing: '', drawing: false, lastX: 0, lastY: 0 }
+  };
+
+  function padCanvas(key) { return $(key + 'SignaturePad'); }
+
+  function padContext(key) {
+    var canvas = padCanvas(key);
+    if (!canvas || !canvas.getContext) return null;
+    try { return canvas.getContext('2d'); } catch (e) { return null; }
+  }
+
+  function clearPadCanvas(key) {
+    var canvas = padCanvas(key);
+    var ctx = padContext(key);
+    if (canvas && ctx && ctx.clearRect) {
+      try { ctx.clearRect(0, 0, canvas.width, canvas.height); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function clearSignature(key) {
+    padState[key].ink = false;
+    padState[key].existing = '';
+    padState[key].drawing = false;
+    clearPadCanvas(key);
+  }
+
+  // Load a saved signature into the pad (when editing an order).
+  // It stays as "existing" so saving without touching the pad
+  // keeps it; drawing on top replaces it with the new canvas.
+  function loadSignature(key, dataUrl) {
+    clearPadCanvas(key);
+    padState[key].ink = false;
+    padState[key].drawing = false;
+    padState[key].existing = (typeof dataUrl === 'string' && dataUrl.indexOf('data:image/') === 0) ? dataUrl : '';
+    if (!padState[key].existing) return;
+    var canvas = padCanvas(key);
+    var ctx = padContext(key);
+    if (!canvas || !ctx || typeof window.Image !== 'function') return;
+    var img = new window.Image();
+    img.onload = function () {
+      try { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); } catch (e) { /* ignore */ }
+    };
+    img.src = padState[key].existing;
+  }
+
+  function getSignatureData(key) {
+    if (!padState[key].ink) return padState[key].existing || '';
+    var canvas = padCanvas(key);
+    if (canvas && canvas.toDataURL) {
+      try {
+        var url = canvas.toDataURL('image/png');
+        if (typeof url === 'string' && url.indexOf('data:image/') === 0) return url;
+      } catch (e) { /* canvas unsupported (tests) — fall through */ }
+    }
+    return padState[key].existing || '';
+  }
+
+  function padPoint(canvas, event) {
+    var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: canvas.width, height: canvas.height };
+    var scaleX = rect.width ? canvas.width / rect.width : 1;
+    var scaleY = rect.height ? canvas.height / rect.height : 1;
+    return {
+      x: ((event.clientX || 0) - rect.left) * scaleX,
+      y: ((event.clientY || 0) - rect.top) * scaleY
+    };
+  }
+
+  function initSignaturePad(key) {
+    var canvas = padCanvas(key);
+    if (!canvas || !canvas.addEventListener) return;
+    canvas.addEventListener('pointerdown', function (event) {
+      var point = padPoint(canvas, event);
+      padState[key].drawing = true;
+      padState[key].ink = true;
+      padState[key].lastX = point.x;
+      padState[key].lastY = point.y;
+      var ctx = padContext(key);
+      if (ctx) {
+        ctx.strokeStyle = '#10231a';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y);
+        ctx.lineTo(point.x + 0.1, point.y + 0.1);
+        ctx.stroke();
+      }
+      if (event.preventDefault) event.preventDefault();
+    });
+    canvas.addEventListener('pointermove', function (event) {
+      if (!padState[key].drawing) return;
+      var point = padPoint(canvas, event);
+      var ctx = padContext(key);
+      if (ctx) {
+        ctx.strokeStyle = '#10231a';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(padState[key].lastX, padState[key].lastY);
+        ctx.lineTo(point.x, point.y);
+        ctx.stroke();
+      }
+      padState[key].lastX = point.x;
+      padState[key].lastY = point.y;
+      if (event.preventDefault) event.preventDefault();
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (type) {
+      canvas.addEventListener(type, function () { padState[key].drawing = false; });
+    });
+  }
+
   function renderOrders() {
     if (!state.dept) return;
     var orders = sortOrdersNewestFirst(getOrders());
@@ -836,7 +1029,9 @@
           order.department !== state.orderDeptFilter) return false;
       if (search) {
         var haystack = [order.code, order.customerName, order.customerEmail,
-          order.serviceType, order.packageText].join(' ').toLowerCase();
+          order.serviceType, order.packageText, order.soldBy,
+          (order.services || []).map(function (s) { return s.name; }).join(' ')
+        ].join(' ').toLowerCase();
         if (haystack.indexOf(search) === -1) return false;
       }
       return true;
@@ -862,6 +1057,7 @@
       var metaBits = [esc(order.serviceType)];
       if (order.packageText) metaBits.push(esc(order.packageText));
       if (order.amount !== '' && order.amount != null) metaBits.push('$' + esc(order.amount));
+      if (order.soldBy) metaBits.push('Sold by ' + esc(order.soldBy));
       if (order.deadline) metaBits.push('Deadline ' + esc(formatDate(order.deadline)));
       metaBits.push('Assigned: ' + esc(deptLabel(order.department)));
       if (order.createdDate) metaBits.push('Created ' + esc(formatDate(order.createdDate)));
@@ -879,12 +1075,24 @@
             '<div class="order-meta">' + metaBits.join(' · ') + '</div>' +
             '<div class="order-meta"><span class="mono">' + esc(order.customerEmail) + '</span>' +
               (order.customerPhone ? ' · ' + esc(order.customerPhone) : '') + '</div>' +
+            ((order.services && order.services.length)
+              ? '<div class="order-services">🧾 ' + order.services.map(function (s) {
+                  return esc(s.name) + ' (' + esc(fmtMoney(s.price)) + ')';
+                }).join(' · ') + '</div>'
+              : '') +
+            ((order.customerSignature || order.sellerSignature)
+              ? '<div class="order-meta">✍️ Signed' +
+                (order.customerSignature ? ' by customer' : '') +
+                (order.customerSignature && order.sellerSignature ? ' + seller' : (order.sellerSignature ? ' by seller' : '')) +
+                '</div>'
+              : '') +
           '</div>' +
           '<div class="order-actions">' +
             '<label class="sr-only" for="order-status-' + esc(order.id) + '">Order status</label>' +
             '<select id="order-status-' + esc(order.id) + '" class="status-select" data-action="status">' + statusOptions + '</select>' +
             '<button type="button" class="btn btn-ghost btn-small" data-action="details" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
               (expanded ? 'Hide details' : 'Details') + '</button>' +
+            '<button type="button" class="btn btn-ghost btn-small" data-action="deal-sheet">🖨 Preview / Print deal</button>' +
             '<button type="button" class="btn btn-ghost btn-small" data-action="edit-order">Edit</button>' +
             '<button type="button" class="btn btn-danger btn-small' + (confirming ? ' is-confirming' : '') + '" data-action="delete-order">' +
               (confirming ? 'Sure? Delete' : 'Delete') + '</button>' +
@@ -935,6 +1143,10 @@
     if (form) form.reset();
     $('orderStatus').value = 'New';
     if (state.dept) $('orderDept').value = state.dept.email;
+    setSelectedServices([]);
+    clearSignature('customer');
+    clearSignature('seller');
+    if (state.dept && $('orderSoldBy')) $('orderSoldBy').value = state.dept.label;
     $('orderFormTitle').textContent = 'Take a new order';
     $('orderSubmitBtn').textContent = 'Add order';
     $('orderCancelEdit').hidden = true;
@@ -957,11 +1169,15 @@
       customerEmail: email,
       customerPhone: $('orderCustomerPhone').value.trim(),
       serviceType: $('orderService').value,
+      services: selectedServices(),
       packageText: $('orderPackage').value.trim(),
       amount: amountRaw === '' ? '' : Math.max(0, parseFloat(amountRaw) || 0),
       deadline: $('orderDeadline').value || '',
       status: $('orderStatus').value,
-      department: $('orderDept').value || state.dept.email
+      department: $('orderDept').value || state.dept.email,
+      soldBy: $('orderSoldBy') ? $('orderSoldBy').value.trim() : '',
+      customerSignature: getSignatureData('customer'),
+      sellerSignature: getSignatureData('seller')
     };
 
     var orders = getOrders();
@@ -999,7 +1215,11 @@
     orders.forEach(function (o) { if (o.id === id) order = o; });
     if (!order) return;
 
-    if (action === 'details') {
+    if (action === 'deal-sheet') {
+      syncOrderNotesFromDom(orders);
+      saveOrders(orders);
+      openDealSheet(order);
+    } else if (action === 'details') {
       syncOrderNotesFromDom(orders);
       saveOrders(orders);
       state.expandedOrders[id] = !state.expandedOrders[id];
@@ -1020,6 +1240,10 @@
       $('orderDeadline').value = order.deadline || '';
       $('orderStatus').value = order.status || 'New';
       $('orderDept').value = order.department || state.dept.email;
+      setSelectedServices(order.services || []);
+      if ($('orderSoldBy')) $('orderSoldBy').value = order.soldBy || '';
+      loadSignature('customer', order.customerSignature || '');
+      loadSignature('seller', order.sellerSignature || '');
       $('orderFormTitle').textContent = 'Edit order ' + order.code;
       $('orderSubmitBtn').textContent = 'Save changes';
       $('orderCancelEdit').hidden = false;
@@ -1062,6 +1286,106 @@
       order.checklist[event.target.getAttribute('data-checklist')] = event.target.checked;
       saveOrders(orders);
     }
+  }
+
+  /* ---------------- Printable deal sheet ---------------- */
+
+  function signatureBlockHtml(title, name, dataUrl) {
+    var hasSig = typeof dataUrl === 'string' && dataUrl.indexOf('data:image/') === 0;
+    return '<div class="deal-sign">' +
+      '<h3>' + esc(title) + '</h3>' +
+      (hasSig
+        ? '<img class="deal-sign-img" alt="' + esc(title) + '" src="' + esc(dataUrl) + '">'
+        : '<div class="deal-sign-blank"></div>') +
+      '<div class="deal-sign-line"></div>' +
+      '<p class="deal-sign-name">' + esc(name || '') + '</p>' +
+      '<p class="deal-sign-date">Date: ____________________</p>' +
+    '</div>';
+  }
+
+  function buildDealSheet(order) {
+    var services = Array.isArray(order.services) ? order.services : [];
+    var servicesRows;
+    if (services.length) {
+      servicesRows = services.map(function (s) {
+        return '<tr><td>' + esc(s.name) + '</td><td class="deal-num">' + esc(fmtMoney(s.price)) + '</td></tr>';
+      }).join('');
+    } else {
+      // Older orders taken before the service chooser existed.
+      servicesRows = '<tr><td>' + esc(order.serviceType || 'Service') +
+        (order.packageText ? ' — ' + esc(order.packageText) : '') + '</td>' +
+        '<td class="deal-num">' + esc(order.amount === '' || order.amount == null ? '' : fmtMoney(order.amount)) + '</td></tr>';
+    }
+    var total = (order.amount === '' || order.amount == null)
+      ? servicesTotal(services)
+      : parseFloat(order.amount) || 0;
+
+    var checklistRows = CHECKLIST_ITEMS.map(function (item) {
+      var ticked = !!(order.checklist && order.checklist[item.key]);
+      return '<li>' + (ticked ? '☑' : '☐') + ' ' + esc(item.label) + '</li>';
+    }).join('');
+
+    return '' +
+      '<div class="deal-head">' +
+        '<div class="deal-brand"><span class="deal-mark">MD</span>' +
+          '<div><p class="deal-company">Al-Islam MD Developing Company</p>' +
+          '<p class="deal-tagline">Quran websites · Islamic digital tools · Business websites</p></div>' +
+        '</div>' +
+        '<div class="deal-head-meta">' +
+          '<h2>Order / Deal Sheet</h2>' +
+          '<p><strong>' + esc(order.code || '') + '</strong></p>' +
+          '<p>' + esc(order.createdDate ? formatDate(order.createdDate) : '') + '</p>' +
+          '<p>Status: ' + esc(order.status || 'New') + '</p>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="deal-cols">' +
+        '<div class="deal-box"><h3>Customer</h3>' +
+          '<p><strong>Name:</strong> ' + esc(order.customerName || '') + '</p>' +
+          '<p><strong>Email:</strong> ' + esc(order.customerEmail || '') + '</p>' +
+          '<p><strong>Phone:</strong> ' + esc(order.customerPhone || '—') + '</p>' +
+        '</div>' +
+        '<div class="deal-box"><h3>Order details</h3>' +
+          '<p><strong>Service type:</strong> ' + esc(order.serviceType || '') + '</p>' +
+          (order.packageText ? '<p><strong>Package:</strong> ' + esc(order.packageText) + '</p>' : '') +
+          '<p><strong>Deadline:</strong> ' + esc(order.deadline ? formatDate(order.deadline) : '—') + '</p>' +
+          '<p><strong>Department:</strong> ' + esc(deptLabel(order.department)) + '</p>' +
+          '<p><strong>Sold by:</strong> ' + esc(order.soldBy || '—') + '</p>' +
+        '</div>' +
+      '</div>' +
+
+      '<h3 class="deal-section">Services</h3>' +
+      '<table class="deal-table"><thead><tr><th>Service</th><th class="deal-num">Price</th></tr></thead>' +
+      '<tbody>' + servicesRows +
+      '<tr class="deal-total-row"><td>Total</td><td class="deal-num">' + esc(fmtMoney(total)) + '</td></tr>' +
+      '</tbody></table>' +
+
+      (order.notes ? '<h3 class="deal-section">What the customer wants</h3><p class="deal-text">' + esc(order.notes) + '</p>' : '') +
+      (order.designBrief ? '<h3 class="deal-section">Exact website design</h3><p class="deal-text">' + esc(order.designBrief) + '</p>' : '') +
+
+      '<h3 class="deal-section">Design checklist</h3>' +
+      '<ul class="deal-checklist">' + checklistRows + '</ul>' +
+
+      '<div class="deal-ai-preview">' +
+        '<p class="deal-ai-title">🤖 AI preview — coming soon</p>' +
+        '<p>An AI-generated preview of this deal will appear here in a future update.</p>' +
+      '</div>' +
+
+      '<div class="deal-signs">' +
+        signatureBlockHtml('Customer signature', order.customerName, order.customerSignature) +
+        signatureBlockHtml('Seller signature', order.soldBy, order.sellerSignature) +
+      '</div>' +
+
+      '<p class="deal-footer">Al-Islam MD Developing Company · al-islam-md.netlify.app · JazakAllah khair for your order!</p>';
+  }
+
+  function openDealSheet(order) {
+    $('dealSheet').innerHTML = buildDealSheet(order);
+    $('dealSheetOverlay').hidden = false;
+  }
+
+  function closeDealSheet() {
+    $('dealSheetOverlay').hidden = true;
   }
 
   /* ---------------- Customers ---------------- */
@@ -1307,6 +1631,25 @@
       renderOrders();
     });
 
+    // Service chooser + signature pads + deal sheet.
+    renderServiceChooser();
+    $('orderServices').addEventListener('change', function () { updateServiceTotal(true); });
+    initSignaturePad('customer');
+    initSignaturePad('seller');
+    document.querySelectorAll('[data-clear-signature]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        clearSignature(btn.getAttribute('data-clear-signature'));
+      });
+    });
+    $('dealPrintBtn').addEventListener('click', function () { window.print(); });
+    $('dealCloseBtn').addEventListener('click', closeDealSheet);
+    $('dealSheetOverlay').addEventListener('click', function (event) {
+      if (event.target === this) closeDealSheet();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !$('dealSheetOverlay').hidden) closeDealSheet();
+    });
+
     $('dealForm').addEventListener('submit', onDealSubmit);
     $('dealCancelEdit').addEventListener('click', resetDealForm);
     $('dealsList').addEventListener('click', onDealsClick);
@@ -1335,7 +1678,13 @@
     getCustomers: getCustomers,
     findDept: findDept,
     effectiveStatus: effectiveStatus,
-    previewScreenshotUrl: previewScreenshotUrl
+    previewScreenshotUrl: previewScreenshotUrl,
+    serviceCatalog: serviceCatalog,
+    selectedServices: selectedServices,
+    buildDealSheet: buildDealSheet,
+    openDealSheet: openDealSheet,
+    padState: padState,
+    getSignatureData: getSignatureData
   };
 
   if (document.readyState === 'loading') {

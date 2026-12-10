@@ -55,8 +55,10 @@ department's real password:
 Share each password only with that department. To change a password later,
 edit the same line and redeploy.
 
-You can also edit the seed stock, seed deals, seed announcements, and seed
-orders in the same file. Seeds are only the starting point — the first time
+You can also edit the **service catalog** (names, descriptions, and prices
+employees choose from when taking an order — `"startingAt": true` shows a
+price as "from $X"), the seed stock, seed deals, seed announcements, and
+seed orders in the same file. Seeds are only the starting point — the first time
 someone changes something in the portal, their browser saves their version.
 (The seed orders are clearly marked examples — delete them in the portal
 when real orders come in.)
@@ -79,14 +81,34 @@ when real orders come in.)
   always out of stock), notes, search, and status filter. Each department's
   list is separate. The **owner** also sees an "All Departments" read-only
   summary of everyone's stock.
-- **Orders (Take Orders)** — customer orders shared across departments.
-  Each order gets an auto ID (AMD-1001, AMD-1002, …) and holds the customer
-  name/email/phone, service type (Custom Website, Quran Website, Islamic
-  Digital Tool, Google Play App, D Webskill Academy, Other), package/budget,
-  deadline, status pipeline (New → In Progress → In Review → Delivered, or
-  Cancelled), and the assigned department. Add / edit / delete, quick status
-  change, search, and filter by status or department (including "My
-  department"). Open an order's **Details** for:
+- **Orders (Take Orders — IRL orders, taken in real time)** — for in-person
+  orders taken with the customer right there. Each order gets an auto ID
+  (AMD-1001, AMD-1002, …) and holds:
+  - **Customer** — name, email, phone, and a **signature pad** the customer
+    signs with finger or mouse (stored on the order as an image).
+  - **Services** — tick what the customer needs from the service catalog in
+    `portal-config.js` (Custom Business Website, Quran Website, Islamic
+    Digital Tool, Google Play Store App, D Webskill Academy Enrollment $50,
+    Website Updates & Support, Google Business Profile Setup). Prices show
+    on each service, the total auto-fills the Total/Budget field (still
+    editable by hand), and the chosen services + prices are saved on the
+    order.
+  - Service type, package, deadline, status pipeline (New → In Progress →
+    In Review → Delivered, or Cancelled), and the assigned department.
+  - **Seller** — "Sold by" (the person who sold to the customer, prefilled
+    with your department) and a **seller signature pad**.
+  Add / edit / delete, quick status change, search, and filter by status or
+  department (including "My department"). Editing an order shows the saved
+  signatures — clear and re-sign if needed.
+  - **🖨 Preview / Print deal** (on every order) — opens the whole deal as a
+    clean **deal sheet**: Al-Islam MD header, order ID/date/status, customer
+    name/email/phone, services with prices and total, deadline, design
+    notes + exact design + checklist, an "AI preview — coming soon"
+    placeholder (the AI-generated preview will land there later), and
+    customer + seller signature blocks (saved signature image, or a blank
+    line to sign on paper). **Print deal sheet** prints only the sheet,
+    black-on-white, ready to hand to the customer.
+  Open an order's **Details** for:
   - **Extra Notes — what the customer wants**, and
   - **Exact Website Design** — colors, pages, features, reference websites,
     logo/branding, layout wishes — plus a design checklist (Home page,
@@ -111,7 +133,8 @@ This is a **team gate, not bank-grade security**:
   anyone who views the page source can see the passwords. It keeps casual
   visitors out; it does not protect secrets. Don't put anything sensitive
   in stock notes or announcements.
-- Data (stock changes, orders, deals, announcements) is stored in each
+- Data (stock changes, orders — including customer/seller signature
+  images — deals, announcements) is stored in each
   browser's `localStorage`. That means changes are **per browser/device** —
   if the Apps department updates stock or takes an order on their phone, the
   owner won't see it on a different computer yet. Orders contain customer

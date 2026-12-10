@@ -64,6 +64,57 @@ window.PORTAL_CONFIG = {
   ],
 
   /* ----------------------------------------------------------
+     Service catalog — what employees can choose when taking
+     an IRL order. OWNER: edit names, descriptions, and prices
+     here. "price" is in US dollars. "startingAt: true" shows
+     the price as "from $X" (a starting price); leave it off
+     for a fixed price like the $50 Webskill Academy seat.
+     ---------------------------------------------------------- */
+  services: [
+    {
+      name: "Custom Business Website",
+      description: "A custom website for a business, masjid, or organization.",
+      price: 499,
+      startingAt: true
+    },
+    {
+      name: "Quran Website",
+      description: "Quran reading/listening website with reciters, translations, and prayer times.",
+      price: 499,
+      startingAt: true
+    },
+    {
+      name: "Islamic Digital Tool",
+      description: "A custom Islamic web tool — prayer times, Hifz tracker, class portal, and more.",
+      price: 399,
+      startingAt: true
+    },
+    {
+      name: "Google Play Store App",
+      description: "Android app published on the Google Play Store.",
+      price: 899,
+      startingAt: true
+    },
+    {
+      name: "D Webskill Academy Enrollment",
+      description: "One seat in the D Webskill Academy web development course.",
+      price: 50
+    },
+    {
+      name: "Website Updates & Support",
+      description: "Updates, fixes, and ongoing support for an existing website.",
+      price: 49,
+      startingAt: true
+    },
+    {
+      name: "Google Business Profile Setup",
+      description: "Set up or fix a Google Business Profile so customers find the business on Google.",
+      price: 99,
+      startingAt: true
+    }
+  ],
+
+  /* ----------------------------------------------------------
      Seed stock, per department email.
      quantity = how many available (slots, seats, listings…).
      status: "in" = In Stock, "out" = Out of Stock.
