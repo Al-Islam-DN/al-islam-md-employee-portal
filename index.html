@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Al-Islam MD — Employee Portal</title>
+<meta name="description" content="Internal employee portal for Al-Islam MD Developing Company — department stock, deals, and announcements.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="loginView" class="login-wrap">
+  <main class="login-card" aria-labelledby="loginTitle">
+    <div class="login-brand">
+      <div class="brand-mark" aria-hidden="true">MD</div>
+      <h1 id="loginTitle">Al-Islam MD</h1>
+      <p class="login-subtitle">Employee Portal</p>
+    </div>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="loginEmail">Department email</label>
+        <input id="loginEmail" name="email" type="email" list="deptEmails"
+               placeholder="Pick your department or type your email"
+               autocomplete="username" required>
+        <datalist id="deptEmails"></datalist>
+      </div>
+
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <div class="password-row">
+          <input id="loginPassword" name="password" type="password"
+                 placeholder="Your department password"
+                 autocomplete="current-password" required>
+          <button type="button" id="togglePassword" class="btn btn-ghost btn-small"
+                  aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+      </div>
+
+      <p id="loginError" class="form-error" role="alert" hidden></p>
+
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+
+    <p class="login-note">Internal portal — authorized Al-Islam MD team only.</p>
+    <p class="login-note"><a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener">al-islam-md.netlify.app</a></p>
+  </main>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="appView" hidden>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <div class="brand-mark brand-mark-small" aria-hidden="true">MD</div>
+        <div>
+          <p class="header-title">Al-Islam MD — Employee Portal</p>
+          <p class="header-dept" id="headerDept"></p>
+        </div>
+      </div>
+      <button type="button" id="logoutBtn" class="btn btn-ghost">Log out</button>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Portal sections">
+      <button type="button" role="tab" class="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" class="tab" data-tab="stock" aria-selected="false">My Stock</button>
+      <button type="button" role="tab" class="tab" data-tab="orders" aria-selected="false">Orders</button>
+      <button type="button" role="tab" class="tab" data-tab="deals" aria-selected="false">Deals</button>
+      <button type="button" role="tab" class="tab" data-tab="announcements" aria-selected="false">Announcements</button>
+      <button type="button" role="tab" class="tab" data-tab="customers" aria-selected="false">Customers</button>
+      <button type="button" role="tab" class="tab" data-tab="directory" aria-selected="false">Team Directory</button>
+    </nav>
+  </header>
+
+  <main class="app-main">
+
+    <!-- Overview -->
+    <section id="view-overview" class="view" aria-label="Overview">
+      <div id="overviewContent"></div>
+    </section>
+
+    <!-- My Stock -->
+    <section id="view-stock" class="view" aria-label="My Stock" hidden>
+      <h2 class="view-title">My Stock</h2>
+      <p class="view-sub" id="stockSub"></p>
+
+      <div class="stock-controls">
+        <div class="field field-grow">
+          <label for="stockSearch">Search stock</label>
+          <input id="stockSearch" type="search" placeholder="Search items…">
+        </div>
+        <div class="filter-group" role="group" aria-label="Filter by status">
+          <button type="button" class="btn btn-chip is-active" data-filter="all">All</button>
+          <button type="button" class="btn btn-chip" data-filter="in">In Stock</button>
+          <button type="button" class="btn btn-chip" data-filter="out">Out of Stock</button>
+        </div>
+      </div>
+
+      <form id="stockForm" class="card form-card">
+        <h3 id="stockFormTitle">Add an item</h3>
+        <div class="form-grid">
+          <div class="field field-grow">
+            <label for="stockName">Item name</label>
+            <input id="stockName" type="text" placeholder="e.g. Webskill Academy seats ($50)" required>
+          </div>
+          <div class="field field-qty">
+            <label for="stockQty">Quantity</label>
+            <input id="stockQty" type="number" min="0" step="1" value="1" required>
+          </div>
+          <div class="field field-status">
+            <label for="stockStatus">Status</label>
+            <select id="stockStatus">
+              <option value="in">In Stock</option>
+              <option value="out">Out of Stock</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="stockNote">Note <span class="optional">(optional)</span></label>
+          <input id="stockNote" type="text" placeholder="Anything the team should know about this item">
+        </div>
+        <p id="stockError" class="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="submit" id="stockSubmitBtn" class="btn btn-primary">Add item</button>
+          <button type="button" id="stockCancelEdit" class="btn btn-ghost" hidden>Cancel edit</button>
+        </div>
+      </form>
+
+      <div id="stockList" class="stock-list"></div>
+
+      <div id="allDepartmentsWrap" hidden>
+        <h3 class="section-title">All Departments <span class="readonly-tag">owner view · read-only</span></h3>
+        <p class="view-sub">Every department's stock at a glance. Departments update their own lists when they sign in.</p>
+        <div id="allDepartmentsList"></div>
+      </div>
+    </section>
+
+    <!-- Orders -->
+    <section id="view-orders" class="view" aria-label="Orders" hidden>
+      <h2 class="view-title">Take Orders</h2>
+      <p class="view-sub">Customer orders for Al-Islam MD. Every department can take and manage orders — open an order's details to see exactly what the customer wants.</p>
+
+      <div class="stock-controls">
+        <div class="field field-grow">
+          <label for="orderSearch">Search orders</label>
+          <input id="orderSearch" type="search" placeholder="Search by customer, email, order ID, service…">
+        </div>
+        <div class="field field-status">
+          <label for="orderStatusFilter">Status</label>
+          <select id="orderStatusFilter">
+            <option value="all">All statuses</option>
+            <option value="New">New</option>
+            <option value="In Progress">In Progress</option>
+            <option value="In Review">In Review</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="field field-status">
+          <label for="orderDeptFilter">Department</label>
+          <select id="orderDeptFilter">
+            <option value="all">All departments</option>
+            <option value="mine">My department</option>
+          </select>
+        </div>
+      </div>
+
+      <form id="orderForm" class="card form-card">
+        <h3 id="orderFormTitle">Take a new order</h3>
+        <div class="form-grid">
+          <div class="field field-grow">
+            <label for="orderCustomerName">Customer name</label>
+            <input id="orderCustomerName" type="text" placeholder="e.g. Masjid Al-Noor Committee" required>
+          </div>
+          <div class="field field-grow">
+            <label for="orderCustomerEmail">Customer email</label>
+            <input id="orderCustomerEmail" type="email" placeholder="customer@example.com" required>
+          </div>
+          <div class="field field-status">
+            <label for="orderCustomerPhone">Phone <span class="optional">(optional)</span></label>
+            <input id="orderCustomerPhone" type="tel" placeholder="+1 …">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field field-status">
+            <label for="orderService">Service type</label>
+            <select id="orderService">
+              <option value="Custom Website">Custom Website</option>
+              <option value="Quran Website">Quran Website</option>
+              <option value="Islamic Digital Tool">Islamic Digital Tool</option>
+              <option value="Google Play App">Google Play App</option>
+              <option value="D Webskill Academy">D Webskill Academy</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field field-grow">
+            <label for="orderPackage">Package / what they ordered</label>
+            <input id="orderPackage" type="text" placeholder="e.g. 5-page business website">
+          </div>
+          <div class="field field-qty">
+            <label for="orderAmount">Budget ($)</label>
+            <input id="orderAmount" type="number" min="0" step="1" placeholder="499">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field field-status">
+            <label for="orderDeadline">Deadline</label>
+            <input id="orderDeadline" type="date">
+          </div>
+          <div class="field field-status">
+            <label for="orderStatus">Status</label>
+            <select id="orderStatus">
+              <option value="New">New</option>
+              <option value="In Progress">In Progress</option>
+              <option value="In Review">In Review</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="field field-grow">
+            <label for="orderDept">Assigned department</label>
+            <select id="orderDept"></select>
+          </div>
+        </div>
+        <p id="orderError" class="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="submit" id="orderSubmitBtn" class="btn btn-primary">Add order</button>
+          <button type="button" id="orderCancelEdit" class="btn btn-ghost" hidden>Cancel edit</button>
+        </div>
+        <p class="form-hint">After adding, open the order's <strong>Details</strong> to write the customer's extra notes and exact website design.</p>
+      </form>
+
+      <div id="ordersList" class="orders-list"></div>
+    </section>
+
+    <!-- Deals -->
+    <section id="view-deals" class="view" aria-label="Deals" hidden>
+      <h2 class="view-title">Deals coming up</h2>
+      <p class="view-sub">These mirror our Google Business Profile posts — what customers see on Google.</p>
+
+      <div id="dealFormWrap" hidden>
+        <form id="dealForm" class="card form-card">
+          <h3 id="dealFormTitle">Add a deal</h3>
+          <div class="form-grid">
+            <div class="field field-grow">
+              <label for="dealTitle">Title</label>
+              <input id="dealTitle" type="text" placeholder="e.g. Ramadan website offer" required>
+            </div>
+            <div class="field field-status">
+              <label for="dealStatus">Status</label>
+              <select id="dealStatus">
+                <option value="Live">Live</option>
+                <option value="Coming soon">Coming soon</option>
+                <option value="Ended">Ended</option>
+              </select>
+            </div>
+            <div class="field field-qty">
+              <label for="dealDate">Date <span class="optional">(optional)</span></label>
+              <input id="dealDate" type="date">
+            </div>
+          </div>
+          <div class="field">
+            <label for="dealDesc">Description</label>
+            <textarea id="dealDesc" rows="3" placeholder="What is the deal? Who is it for?"></textarea>
+          </div>
+          <div class="form-grid">
+            <div class="field field-grow">
+              <label for="dealLink">Link</label>
+              <input id="dealLink" type="url" placeholder="https://…">
+            </div>
+            <div class="field field-status">
+              <label for="dealButton">Button label</label>
+              <input id="dealButton" type="text" placeholder="Learn more">
+            </div>
+          </div>
+          <p id="dealError" class="form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" id="dealSubmitBtn" class="btn btn-primary">Add deal</button>
+            <button type="button" id="dealCancelEdit" class="btn btn-ghost" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="dealsList" class="deals-grid"></div>
+    </section>
+
+    <!-- Announcements -->
+    <section id="view-announcements" class="view" aria-label="Announcements" hidden>
+      <h2 class="view-title">Announcements</h2>
+      <p class="view-sub">News and reminders for the whole Al-Islam MD team.</p>
+
+      <div id="announceFormWrap" hidden>
+        <form id="announceForm" class="card form-card">
+          <h3>Post an announcement</h3>
+          <div class="field">
+            <label for="announceText">Announcement</label>
+            <textarea id="announceText" rows="3" placeholder="Write it for the whole team…" required></textarea>
+          </div>
+          <p id="announceError" class="form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Post announcement</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="announcementsList" class="announcements-list"></div>
+    </section>
+
+    <!-- Customers -->
+    <section id="view-customers" class="view" aria-label="Customers" hidden>
+      <h2 class="view-title">Customers</h2>
+      <p class="view-sub">Everyone who has ordered from Al-Islam MD, gathered automatically from the Orders list.</p>
+      <div id="customersGrid" class="directory-grid"></div>
+    </section>
+
+    <!-- Team Directory -->
+    <section id="view-directory" class="view" aria-label="Team Directory" hidden>
+      <h2 class="view-title">Team Directory</h2>
+      <p class="view-sub">Every Al-Islam MD department and how to reach them.</p>
+      <div id="directoryGrid" class="directory-grid"></div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <p>© Al-Islam MD Developing Company — Internal use only</p>
+  </footer>
+</div>
+
+<script src="portal-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
